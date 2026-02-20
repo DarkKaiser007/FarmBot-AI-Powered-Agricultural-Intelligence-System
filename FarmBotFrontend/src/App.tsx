@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState } from "react";
+import { Header } from "@/components/Header";
+import { ImageUpload } from "@/components/ImageUpload";
+import { DetectionPanel } from "@/components/DetectionPanel";
+import { SoilPanel } from "@/components/SoilPanel";
+import { Footer } from "@/components/Footer";
+import { detectPlant, checkHealth } from "@/lib/api";
+import type { Detection } from "@/lib/types";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+function App() {
+  /* ── State ─────────────────────────────────────────────────── */
+  const [detections, setDetections] = useState<Detection[] | null>(null);
+  const [annotatedImage, setAnnotatedImage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [device, setDevice] = useState<string | null>(null);
+  const [backendOnline, setBackendOnline] = useState(false);
+
+  /* ── Health check on mount ─────────────────────────────────── */
+  useEffect(() => {
+    checkHealth()
+      .then((h) => {
+        setBackendOnline(true);
+        setDevice(h.device);
+      })
+      .catch(() => setBackendOnline(false));
+  }, []);
+
+  /* ── Inference handler ─────────────────────────────────────── */
+  const handleFileSelected = useCallback(async (file: File) => {
+    setIsLoading(true);
+    setError(null);
+    setDetections(null);
+    setAnnotatedImage(null);
+
+    try {
+      const res = await detectPlant(file, true);
+      setDetections(res.detections);
+      setAnnotatedImage(res.annotated_image ?? null);
+      setDevice(res.device);
+      setBackendOnline(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      setError(msg);
+      setDetections([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  return (
+    <TooltipProvider>
+      <div className="min-h-screen bg-background text-foreground flex flex-col">
+        {/* Skip link for keyboard users */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-4 focus:left-4 bg-primary text-primary-foreground px-4 py-2 rounded-md"
+        >
+          Skip to Main Content
+        </a>
+
+        <Header device={device} backendOnline={backendOnline} />
+
+        {/* ── Main three-column layout ────────────────────────── */}
+        <main
+          id="main-content"
+          className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+        >
+          {/* Error banner */}
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            >
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_280px] gap-6">
+            {/* Left — detection results */}
+            <aside className="order-2 lg:order-1">
+              <DetectionPanel detections={detections} isLoading={isLoading} />
+            </aside>
+
+            {/* Centre — image upload / result */}
+            <section className="order-1 lg:order-2">
+              <ImageUpload
+                onFileSelected={handleFileSelected}
+                annotatedImage={annotatedImage}
+                isLoading={isLoading}
+              />
+            </section>
+
+            {/* Right — soil / NPK */}
+            <aside className="order-3">
+              <SoilPanel />
+            </aside>
+          </div>
+        </main>
+
+        <Footer />
+      </div>
+    </TooltipProvider>
+  );
+}
+
+export default App;

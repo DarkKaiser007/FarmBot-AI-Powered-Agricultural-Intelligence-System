@@ -1,0 +1,24 @@
+# FarmBot FastAPI backend dependencies
+# Install with:  pip install -r requirements.txt
+#
+# Requires Python 3.10+
+
+# ── Web framework ────────────────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0        # ASGI server with websocket & reload support
+python-multipart>=0.0.9          # required for UploadFile / Form parsing
+
+# ── YOLOv8 ───────────────────────────────────────────────────────────────────
+ultralytics>=8.1.0
+
+# ── PyTorch (CPU / MPS on Apple Silicon) ─────────────────────────────────────
+torch>=2.2.0
+torchvision>=0.17.0
+
+# ── Image processing ─────────────────────────────────────────────────────────
+Pillow>=10.0.0
+numpy>=1.26.0
+opencv-python-headless>=4.9.0
+
+# ── Misc ─────────────────────────────────────────────────────────────────────
+PyYAML>=6.0
