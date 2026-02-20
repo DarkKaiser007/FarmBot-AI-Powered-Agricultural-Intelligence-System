@@ -1,0 +1,29 @@
+# FarmBot – Python dependencies
+# Install with:  pip install -r requirements.txt
+#
+# Requires Python 3.10+
+# For Apple Silicon MPS support, install PyTorch nightly or ≥2.1 wheel from:
+#   https://pytorch.org/get-started/locally/
+
+# ── Core framework ──────────────────────────────────────────────────────────
+streamlit>=1.32.0
+
+# ── YOLOv8 (Ultralytics) ────────────────────────────────────────────────────
+ultralytics>=8.1.0
+
+# ── PyTorch (CPU wheel; swap for MPS-enabled build on Apple Silicon) ─────────
+# torch>=2.2.0
+# torchvision>=0.17.0
+# NOTE: On macOS Apple Silicon, install the MPS-capable build:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# MPS is built into PyTorch ≥ 1.12 on macOS; no extra package needed.
+torch>=2.2.0
+torchvision>=0.17.0
+
+# ── Image processing ─────────────────────────────────────────────────────────
+Pillow>=10.0.0
+numpy>=1.26.0
+opencv-python-headless>=4.9.0
+
+# ── Misc ─────────────────────────────────────────────────────────────────────
+PyYAML>=6.0
