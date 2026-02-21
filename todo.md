@@ -47,3 +47,39 @@
 - Add continuous video stream (using OpenCV loop and `st.image`).  
 - Integrate real NPK data sources.
 
+---
+
+## RPi Cam Feature – Tasks & Testing Checklist
+
+12. **[Backend – RTSP Config]** Add `rpi_config.py` with env-var-driven settings for RTSP URL, FPS, JPEG quality, reconnect params, and max clients.  
+    - **Acceptance:** `RPI_RTSP_URL` env var overrides the default; all values are type-checked.  
+
+13. **[Backend – MJPEG Endpoint]** Implement `GET /rpi-stream` in `routers/rpi_stream.py`.  
+    - Background `RTSPReader` thread connects to RTSP, reads frames, resizes, encodes to JPEG.  
+    - Auto-reconnect with exponential backoff; never crashes the server.  
+    - Multipart MJPEG response stream; supports up to `MAX_STREAM_CLIENTS` concurrent clients.  
+    - **Acceptance:** `curl http://localhost:8000/rpi-stream` returns multipart JPEG data when Pi is online. Browser `<img>` tag shows live video.  
+
+14. **[Backend – Stream Status]** Implement `GET /rpi-stream/status` endpoint.  
+    - Returns JSON: `{ connected, rtsp_url, fps, last_error, clients }`.  
+    - **Acceptance:** Endpoint returns correct status for online/offline Pi.  
+
+15. **[Backend – Lifecycle]** Start `RTSPReader` on server startup; stop on shutdown. Register router in `main.py`.  
+    - **Acceptance:** Server boots without errors; `/rpi-stream/status` is reachable at startup.  
+
+16. **[Frontend – RPi Cam Tab]** Add "RPi Cam" as a third tab in `ImageUpload.tsx`.  
+    - Shows MJPEG stream via `<img src="/rpi-stream">`.  
+    - "RPi stream unavailable" banner with Retry button when stream is down.  
+    - **Acceptance:** Selecting RPi Cam tab shows live feed (or unavailable message).  
+
+17. **[Frontend – Capture Frame]** Add Capture Frame button on RPi Cam view.  
+    - Freezes current frame, draws onto canvas, converts to `File`, calls same `onFileSelected` handler as Upload/Camera.  
+    - After capture, "Resume Stream" button returns to live view.  
+    - **Acceptance:** Clicking Capture triggers YOLO inference; annotated result and Detection Panel update correctly.  
+
+18. **[Integration Test]** End-to-end: Pi online → RPi Cam tab → live frames → Capture → inference result → annotated image + labels.  
+    - **Acceptance:** Full flow works without page refresh. Switching tabs doesn't leave zombie connections.  
+
+19. **[Docs]** Update README with RPi config table, env vars, testing steps, and known limitations.  
+    - **Acceptance:** README contains all RPi-related documentation.  
+

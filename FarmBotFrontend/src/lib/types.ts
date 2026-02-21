@@ -33,3 +33,12 @@ export interface ClassesResponse {
   classes: Record<number, string>;
   count: number;
 }
+
+/** GET /rpi-stream/status response */
+export interface RpiStreamStatus {
+  connected: boolean;
+  rtsp_url: string;
+  fps: number;
+  last_error: string | null;
+  clients: number;
+}

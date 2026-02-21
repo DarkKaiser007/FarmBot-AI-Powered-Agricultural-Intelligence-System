@@ -1,4 +1,4 @@
-import type { DetectionResponse, HealthResponse } from "./types";
+import type { DetectionResponse, HealthResponse, RpiStreamStatus } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -32,5 +32,19 @@ export async function detectPlant(
 export async function checkHealth(): Promise<HealthResponse> {
   const res = await fetch(`${API_BASE}/healthz`);
   if (!res.ok) throw new Error(`Health check failed (${res.status})`);
+  return res.json();
+}
+
+/**
+ * URL of the RPi MJPEG stream (for use in <img src>).
+ */
+export const RPI_STREAM_URL = `${API_BASE}/rpi-stream`;
+
+/**
+ * GET /rpi-stream/status — RPi camera stream health info.
+ */
+export async function checkRpiStream(): Promise<RpiStreamStatus> {
+  const res = await fetch(`${API_BASE}/rpi-stream/status`);
+  if (!res.ok) throw new Error(`RPi stream status check failed (${res.status})`);
   return res.json();
 }

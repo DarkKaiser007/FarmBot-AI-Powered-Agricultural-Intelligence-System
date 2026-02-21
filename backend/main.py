@@ -36,6 +36,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from model import DEVICE, get_model, is_model_loaded
 from routers.detection import router as detection_router
+from routers.rpi_stream import router as rpi_stream_router, get_reader
 from schemas import HealthResponse
 
 # ── App ───────────────────────────────────────────────────────────────────────
@@ -65,6 +66,14 @@ app.add_middleware(
 async def startup_event() -> None:
     """Load YOLO model at startup so the first request isn't slow."""
     get_model()
+    # Start the RPi RTSP → MJPEG reader thread
+    get_reader().start()
+
+
+@app.on_event("shutdown")
+async def shutdown_event() -> None:
+    """Clean up resources on server shutdown."""
+    get_reader().stop()
 
 
 # ── Health check ──────────────────────────────────────────────────────────────
@@ -80,3 +89,4 @@ async def health() -> HealthResponse:
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(detection_router)
+app.include_router(rpi_stream_router)

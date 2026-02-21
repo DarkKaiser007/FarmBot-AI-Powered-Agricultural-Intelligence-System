@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from "react";
-import { Upload, Camera, Loader2, ImageIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Upload, Camera, Loader2, ImageIcon, Radio, RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { RPI_STREAM_URL, checkRpiStream } from "@/lib/api";
 
 interface ImageUploadProps {
   onFileSelected: (file: File) => void;
@@ -22,6 +23,13 @@ export function ImageUpload({
   const [cameraActive, setCameraActive] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>("upload");
+
+  /* ── RPi Cam state ─────────────────────────────────────────── */
+  const rpiImgRef = useRef<HTMLImageElement>(null);
+  const rpiCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [rpiConnected, setRpiConnected] = useState<boolean | null>(null);
+  const [rpiFrozen, setRpiFrozen] = useState(false);
+  const [rpiChecking, setRpiChecking] = useState(false);
 
   /* ── File handling ─────────────────────────────────────────── */
   const handleFile = useCallback(
@@ -94,6 +102,52 @@ export function ImageUpload({
     );
   }, [handleFile, stopCamera]);
 
+  /* ── RPi Cam helpers ───────────────────────────────────────── */
+  const checkRpiStatus = useCallback(async () => {
+    setRpiChecking(true);
+    try {
+      const status = await checkRpiStream();
+      setRpiConnected(status.connected);
+    } catch {
+      setRpiConnected(false);
+    } finally {
+      setRpiChecking(false);
+    }
+  }, []);
+
+  // Check RPi stream status when tab is activated
+  useEffect(() => {
+    if (activeTab === "rpi") {
+      setRpiFrozen(false);
+      checkRpiStatus();
+    }
+  }, [activeTab, checkRpiStatus]);
+
+  const captureRpiFrame = useCallback(() => {
+    const img = rpiImgRef.current;
+    if (!img) return;
+
+    // Draw current MJPEG frame onto a hidden canvas
+    const canvas = rpiCanvasRef.current ?? document.createElement("canvas");
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    setRpiFrozen(true);
+
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          const file = new File([blob], "rpi-capture.jpg", { type: "image/jpeg" });
+          handleFile(file);
+        }
+      },
+      "image/jpeg",
+      0.92,
+    );
+  }, [handleFile]);
+
   /* ── Display image (shared by both modes) ──────────────────── */
   const displaySrc = annotatedImage
     ? `data:image/jpeg;base64,${annotatedImage}`
@@ -102,6 +156,7 @@ export function ImageUpload({
   /* Whether to show the camera viewfinder (only when camera tab
      is active AND the camera stream is live) */
   const showCameraViewfinder = activeTab === "camera" && cameraActive;
+  const showRpiViewfinder = activeTab === "rpi" && !rpiFrozen;
 
   return (
     <div className="flex flex-col gap-4">
@@ -113,9 +168,10 @@ export function ImageUpload({
           setActiveTab(v);
           if (v === "camera") startCamera();
           else stopCamera();
+          if (v === "rpi") setRpiFrozen(false);
         }}
       >
-        <TabsList className="w-full grid grid-cols-2 mb-3">
+        <TabsList className="w-full grid grid-cols-3 mb-3">
           <TabsTrigger value="upload" className="gap-1.5">
             <Upload className="size-3.5" aria-hidden="true" />
             Upload Photo
@@ -123,6 +179,10 @@ export function ImageUpload({
           <TabsTrigger value="camera" className="gap-1.5">
             <Camera className="size-3.5" aria-hidden="true" />
             Live Camera
+          </TabsTrigger>
+          <TabsTrigger value="rpi" className="gap-1.5">
+            <Radio className="size-3.5" aria-hidden="true" />
+            RPi Cam
           </TabsTrigger>
         </TabsList>
 
@@ -202,10 +262,99 @@ export function ImageUpload({
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── RPi Cam viewfinder ───────────────────── */}
+        <TabsContent value="rpi">
+          <Card className="overflow-hidden">
+            <CardContent className="p-0 relative">
+              {rpiConnected === false && (
+                <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+                  <WifiOff className="size-10 text-red-400" aria-hidden="true" />
+                  <p className="text-sm font-medium text-red-400">
+                    RPi stream unavailable
+                  </p>
+                  <p className="text-xs text-muted-foreground text-center max-w-[240px]">
+                    Check that the Raspberry Pi camera is online and the RTSP server is running.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={checkRpiStatus}
+                    disabled={rpiChecking}
+                  >
+                    {rpiChecking ? (
+                      <Loader2 className="size-3.5 mr-1 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="size-3.5 mr-1" aria-hidden="true" />
+                    )}
+                    Retry
+                  </Button>
+                </div>
+              )}
+
+              {rpiConnected !== false && (
+                <>
+                  {/* Hidden canvas for frame capture */}
+                  <canvas ref={rpiCanvasRef} className="hidden" />
+
+                  {/* MJPEG stream image */}
+                  {!rpiFrozen && (
+                    <img
+                      ref={rpiImgRef}
+                      src={RPI_STREAM_URL}
+                      alt="RPi camera live stream"
+                      className="w-full rounded-lg bg-black min-h-[280px] object-contain"
+                      onError={() => setRpiConnected(false)}
+                    />
+                  )}
+
+                  {/* Frozen frame preview (after capture, before result) */}
+                  {rpiFrozen && previewUrl && (
+                    <img
+                      src={previewUrl}
+                      alt="Captured RPi frame"
+                      className="w-full rounded-lg bg-black min-h-[280px] object-contain"
+                    />
+                  )}
+
+                  {/* Capture / Resume buttons */}
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+                    {!rpiFrozen ? (
+                      <Button
+                        size="lg"
+                        onClick={(e: React.MouseEvent) => {
+                          e.stopPropagation();
+                          captureRpiFrame();
+                        }}
+                        aria-label="Capture RPi frame"
+                      >
+                        <Camera className="size-4 mr-1" aria-hidden="true" />
+                        Capture Frame
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        onClick={(e: React.MouseEvent) => {
+                          e.stopPropagation();
+                          setRpiFrozen(false);
+                        }}
+                        aria-label="Resume RPi stream"
+                      >
+                        <Radio className="size-4 mr-1" aria-hidden="true" />
+                        Resume Stream
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       {/* ── Shared result display (always visible) ─── */}
-      {(displaySrc || isLoading) && !showCameraViewfinder && (
+      {(displaySrc || isLoading) && !showCameraViewfinder && !showRpiViewfinder && (
         <Card className="overflow-hidden">
           <CardContent className="p-0 relative">
             {displaySrc && (
