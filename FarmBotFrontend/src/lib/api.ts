@@ -41,6 +41,20 @@ export async function checkHealth(): Promise<HealthResponse> {
 export const RPI_STREAM_URL = `${API_BASE}/rpi-stream`;
 
 /**
+ * GET /rpi-stream/capture — grab a single high-quality JPEG frame.
+ * Returns a File object ready to be sent to the detection endpoint.
+ */
+export async function captureRpiFrame(): Promise<File> {
+  const res = await fetch(`${API_BASE}/rpi-stream/capture`);
+  if (!res.ok) {
+    const text = await res.text().catch(() => "Unknown error");
+    throw new Error(`RPi capture failed (${res.status}): ${text}`);
+  }
+  const blob = await res.blob();
+  return new File([blob], "rpi-capture.jpg", { type: "image/jpeg" });
+}
+
+/**
  * GET /rpi-stream/status — RPi camera stream health info.
  */
 export async function checkRpiStream(): Promise<RpiStreamStatus> {

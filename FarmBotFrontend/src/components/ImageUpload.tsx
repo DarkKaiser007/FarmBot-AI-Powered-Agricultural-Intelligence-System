@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { RPI_STREAM_URL, checkRpiStream } from "@/lib/api";
+import { RPI_STREAM_URL, checkRpiStream, captureRpiFrame as fetchRpiCapture } from "@/lib/api";
 
 interface ImageUploadProps {
   onFileSelected: (file: File) => void;
@@ -26,10 +26,10 @@ export function ImageUpload({
 
   /* ── RPi Cam state ─────────────────────────────────────────── */
   const rpiImgRef = useRef<HTMLImageElement>(null);
-  const rpiCanvasRef = useRef<HTMLCanvasElement>(null);
   const [rpiConnected, setRpiConnected] = useState<boolean | null>(null);
   const [rpiFrozen, setRpiFrozen] = useState(false);
   const [rpiChecking, setRpiChecking] = useState(false);
+  const [rpiCapturing, setRpiCapturing] = useState(false);
 
   /* ── File handling ─────────────────────────────────────────── */
   const handleFile = useCallback(
@@ -123,29 +123,19 @@ export function ImageUpload({
     }
   }, [activeTab, checkRpiStatus]);
 
-  const captureRpiFrame = useCallback(() => {
-    const img = rpiImgRef.current;
-    if (!img) return;
-
-    // Draw current MJPEG frame onto a hidden canvas
-    const canvas = rpiCanvasRef.current ?? document.createElement("canvas");
-    canvas.width = img.naturalWidth || img.width;
-    canvas.height = img.naturalHeight || img.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    setRpiFrozen(true);
-
-    canvas.toBlob(
-      (blob) => {
-        if (blob) {
-          const file = new File([blob], "rpi-capture.jpg", { type: "image/jpeg" });
-          handleFile(file);
-        }
-      },
-      "image/jpeg",
-      0.92,
-    );
+  const captureRpiFrame = useCallback(async () => {
+    setRpiCapturing(true);
+    try {
+      // Fetch a single high-quality JPEG from the backend
+      const file = await fetchRpiCapture();
+      setRpiFrozen(true);
+      handleFile(file);
+    } catch (err) {
+      console.error("RPi capture failed:", err);
+      setRpiConnected(false);
+    } finally {
+      setRpiCapturing(false);
+    }
   }, [handleFile]);
 
   /* ── Display image (shared by both modes) ──────────────────── */
@@ -294,15 +284,13 @@ export function ImageUpload({
 
               {rpiConnected !== false && (
                 <>
-                  {/* Hidden canvas for frame capture */}
-                  <canvas ref={rpiCanvasRef} className="hidden" />
-
                   {/* MJPEG stream image */}
                   {!rpiFrozen && (
                     <img
                       ref={rpiImgRef}
                       src={RPI_STREAM_URL}
                       alt="RPi camera live stream"
+                      crossOrigin="anonymous"
                       className="w-full rounded-lg bg-black min-h-[280px] object-contain"
                       onError={() => setRpiConnected(false)}
                     />
@@ -322,14 +310,19 @@ export function ImageUpload({
                     {!rpiFrozen ? (
                       <Button
                         size="lg"
+                        disabled={rpiCapturing}
                         onClick={(e: React.MouseEvent) => {
                           e.stopPropagation();
                           captureRpiFrame();
                         }}
                         aria-label="Capture RPi frame"
                       >
-                        <Camera className="size-4 mr-1" aria-hidden="true" />
-                        Capture Frame
+                        {rpiCapturing ? (
+                          <Loader2 className="size-4 mr-1 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Camera className="size-4 mr-1" aria-hidden="true" />
+                        )}
+                        {rpiCapturing ? "Capturing…" : "Capture Frame"}
                       </Button>
                     ) : (
                       <Button
