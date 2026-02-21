@@ -7,7 +7,7 @@ Run (from the fastapi/ directory):
     uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 Or from the project root:
-    uvicorn fastapi.main:app --reload --host 0.0.0.0 --port 8000
+    uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
     (requires PYTHONPATH to include the project root)
 
 API endpoints:
