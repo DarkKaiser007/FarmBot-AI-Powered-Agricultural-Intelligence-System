@@ -21,6 +21,7 @@ export function ImageUpload({
   const [dragOver, setDragOver] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<string>("upload");
 
   /* ── File handling ─────────────────────────────────────────── */
   const handleFile = useCallback(
@@ -93,17 +94,23 @@ export function ImageUpload({
     );
   }, [handleFile, stopCamera]);
 
-  /* ── Display image ─────────────────────────────────────────── */
+  /* ── Display image (shared by both modes) ──────────────────── */
   const displaySrc = annotatedImage
     ? `data:image/jpeg;base64,${annotatedImage}`
     : previewUrl;
 
+  /* Whether to show the camera viewfinder (only when camera tab
+     is active AND the camera stream is live) */
+  const showCameraViewfinder = activeTab === "camera" && cameraActive;
+
   return (
     <div className="flex flex-col gap-4">
+      {/* ── Input mode tabs ───────────────────────── */}
       <Tabs
-        defaultValue="upload"
+        value={activeTab}
         className="w-full"
         onValueChange={(v: string) => {
+          setActiveTab(v);
           if (v === "camera") startCamera();
           else stopCamera();
         }}
@@ -119,13 +126,13 @@ export function ImageUpload({
           </TabsTrigger>
         </TabsList>
 
-        {/* ── Upload tab ────────────────────────────── */}
+        {/* ── Upload input area ─────────────────────── */}
         <TabsContent value="upload">
           <Card
             className={cn(
               "border-dashed border-2 cursor-pointer transition-colors hover:border-primary/60",
               dragOver && "border-primary bg-primary/5",
-              !displaySrc && "py-12",
+              "py-12",
             )}
             role="button"
             tabIndex={0}
@@ -145,35 +152,15 @@ export function ImageUpload({
             onDrop={handleDrop}
           >
             <CardContent className="flex flex-col items-center justify-center gap-3 p-0">
-              {displaySrc ? (
-                <div className="relative w-full">
-                  <img
-                    src={displaySrc}
-                    alt={annotatedImage ? "Annotated detection result" : "Uploaded plant image"}
-                    className="w-full rounded-lg object-contain max-h-[480px]"
-                    width={640}
-                    height={480}
-                  />
-                  {isLoading && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-background/60 rounded-lg backdrop-blur-sm">
-                      <Loader2 className="size-8 animate-spin text-primary" />
-                      <span className="ml-2 text-sm font-medium">Analysing…</span>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <ImageIcon className="size-10 text-muted-foreground" aria-hidden="true" />
-                  <div className="text-center">
-                    <p className="text-sm font-medium">
-                      Drop a plant image here or click to browse
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      JPEG, PNG, or WebP
-                    </p>
-                  </div>
-                </>
-              )}
+              <ImageIcon className="size-10 text-muted-foreground" aria-hidden="true" />
+              <div className="text-center">
+                <p className="text-sm font-medium">
+                  Drop a plant image here or click to browse
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  JPEG, PNG, or WebP
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -187,7 +174,7 @@ export function ImageUpload({
           />
         </TabsContent>
 
-        {/* ── Camera tab ────────────────────────────── */}
+        {/* ── Camera viewfinder ─────────────────────── */}
         <TabsContent value="camera">
           <Card className="overflow-hidden">
             <CardContent className="p-0 relative">
@@ -216,6 +203,32 @@ export function ImageUpload({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* ── Shared result display (always visible) ─── */}
+      {(displaySrc || isLoading) && !showCameraViewfinder && (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0 relative">
+            {displaySrc && (
+              <img
+                src={displaySrc}
+                alt={annotatedImage ? "Annotated detection result" : "Uploaded plant image"}
+                className="w-full rounded-lg object-contain max-h-[480px]"
+                width={640}
+                height={480}
+              />
+            )}
+            {isLoading && (
+              <div className={cn(
+                "flex items-center justify-center bg-background/60 rounded-lg backdrop-blur-sm",
+                displaySrc ? "absolute inset-0" : "py-16",
+              )}>
+                <Loader2 className="size-8 animate-spin text-primary" />
+                <span className="ml-2 text-sm font-medium">Analysing…</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
