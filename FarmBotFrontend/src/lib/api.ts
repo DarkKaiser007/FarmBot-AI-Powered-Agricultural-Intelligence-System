@@ -1,4 +1,4 @@
-import type { DetectionResponse, HealthResponse, RpiStreamStatus } from "./types";
+import type { AnalysisRequest, AnalysisResponse, DetectionResponse, HealthResponse, RpiStreamStatus } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -60,5 +60,41 @@ export async function captureRpiFrame(): Promise<File> {
 export async function checkRpiStream(): Promise<RpiStreamStatus> {
   const res = await fetch(`${API_BASE}/rpi-stream/status`);
   if (!res.ok) throw new Error(`RPi stream status check failed (${res.status})`);
+  return res.json();
+}
+
+/**
+ * POST /api/analyze — combined AI analysis via Gemini.
+ * Accepts optional NPK values and/or image detection summaries.
+ */
+export async function analyzeWithGemini(
+  payload: AnalysisRequest,
+): Promise<AnalysisResponse> {
+  const res = await fetch(`${API_BASE}/api/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    let msg = `Analysis failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (body?.detail) {
+        // FastAPI may return detail as a string or as an array of validation errors
+        if (typeof body.detail === "string") {
+          msg = body.detail;
+        } else if (Array.isArray(body.detail)) {
+          msg = body.detail.map((e: { msg?: string }) => e.msg ?? JSON.stringify(e)).join("; ");
+        } else {
+          msg = JSON.stringify(body.detail);
+        }
+      }
+    } catch {
+      // ignore parse error
+    }
+    throw new Error(msg);
+  }
+
   return res.json();
 }

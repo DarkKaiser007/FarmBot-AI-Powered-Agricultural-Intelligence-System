@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Upload, Camera, Loader2, ImageIcon, Radio, RefreshCw, WifiOff } from "lucide-react";
+import { Upload, Camera, Loader2, ImageIcon, Radio, RefreshCw, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -10,12 +10,14 @@ interface ImageUploadProps {
   onFileSelected: (file: File) => void;
   annotatedImage: string | null; // base64 JPEG
   isLoading: boolean;
+  onClear?: () => void;
 }
 
 export function ImageUpload({
   onFileSelected,
   annotatedImage,
   isLoading,
+  onClear,
 }: ImageUploadProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -351,13 +353,30 @@ export function ImageUpload({
         <Card className="overflow-hidden">
           <CardContent className="p-0 relative">
             {displaySrc && (
-              <img
-                src={displaySrc}
-                alt={annotatedImage ? "Annotated detection result" : "Uploaded plant image"}
-                className="w-full rounded-lg object-contain max-h-[480px]"
-                width={640}
-                height={480}
-              />
+              <>
+                <img
+                  src={displaySrc}
+                  alt={annotatedImage ? "Annotated detection result" : "Uploaded plant image"}
+                  className="w-full rounded-lg object-contain max-h-[480px]"
+                  width={640}
+                  height={480}
+                />
+                {/* Clear button */}
+                {!isLoading && onClear && (
+                  <button
+                    onClick={() => {
+                      setPreviewUrl(null);
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                      setRpiFrozen(false);
+                      onClear();
+                    }}
+                    className="absolute top-2 right-2 rounded-full bg-background/80 hover:bg-background border border-border p-1 transition-colors"
+                    aria-label="Clear image"
+                  >
+                    <X className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </button>
+                )}
+              </>
             )}
             {isLoading && (
               <div className={cn(

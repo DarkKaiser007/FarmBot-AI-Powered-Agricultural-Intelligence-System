@@ -4,8 +4,8 @@ import { ImageUpload } from "@/components/ImageUpload";
 import { DetectionPanel } from "@/components/DetectionPanel";
 import { SoilPanel } from "@/components/SoilPanel";
 import { Footer } from "@/components/Footer";
-import { detectPlant, checkHealth } from "@/lib/api";
-import type { Detection } from "@/lib/types";
+import { detectPlant, checkHealth, analyzeWithGemini } from "@/lib/api";
+import type { AnalysisResponse, Detection, NpkInput } from "@/lib/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 function App() {
@@ -17,6 +17,11 @@ function App() {
   const [device, setDevice] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState(false);
 
+  /* ── Analysis state ───────────────────────────────────────── */
+  const [analysisResult, setAnalysisResult] = useState<AnalysisResponse | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+
   /* ── Health check on mount ─────────────────────────────────── */
   useEffect(() => {
     checkHealth()
@@ -25,6 +30,33 @@ function App() {
         setDevice(h.device);
       })
       .catch(() => setBackendOnline(false));
+  }, []);
+
+  /* ── Gemini analysis handler ───────────────────────────────── */
+  const handleAnalyze = useCallback(async (npk: NpkInput) => {
+    setIsAnalyzing(true);
+    setAnalysisError(null);
+    try {
+      const result = await analyzeWithGemini({
+        npk,
+        detections: detections?.map((d) => ({ plant: d.plant, condition: d.condition, confidence: d.confidence })) ?? undefined,
+      });
+      setAnalysisResult(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Analysis failed";
+      setAnalysisError(msg);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }, [detections]);
+
+  /* ── Clear handler ─────────────────────────────────────────── */
+  const handleClear = useCallback(() => {
+    setDetections(null);
+    setAnnotatedImage(null);
+    setError(null);
+    setAnalysisResult(null);
+    setAnalysisError(null);
   }, []);
 
   /* ── Inference handler ─────────────────────────────────────── */
@@ -89,12 +121,19 @@ function App() {
                 onFileSelected={handleFileSelected}
                 annotatedImage={annotatedImage}
                 isLoading={isLoading}
+                onClear={handleClear}
               />
             </section>
 
             {/* Right — soil / NPK */}
             <aside className="order-3">
-              <SoilPanel />
+              <SoilPanel
+                detections={detections}
+                onAnalyze={handleAnalyze}
+                isAnalyzing={isAnalyzing}
+                analysisResult={analysisResult}
+                analysisError={analysisError}
+              />
             </aside>
           </div>
         </main>

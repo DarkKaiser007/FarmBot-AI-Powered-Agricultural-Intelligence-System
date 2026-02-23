@@ -14,6 +14,7 @@ API endpoints:
     GET  /healthz          – liveness / readiness probe
     POST /api/detect       – run inference on an uploaded image
     GET  /api/classes      – list all model class names
+    POST /api/analyze      – Gemini AI analysis (NPK + image detections)
     GET  /docs             – Swagger UI (auto-generated)
     GET  /redoc            – ReDoc UI (auto-generated)
 """
@@ -37,6 +38,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from model import DEVICE, get_model, is_model_loaded
 from routers.detection import router as detection_router
 from routers.rpi_stream import router as rpi_stream_router, get_reader
+from routers.analysis import router as analysis_router
 from schemas import HealthResponse
 
 # ── App ───────────────────────────────────────────────────────────────────────
@@ -90,3 +92,4 @@ async def health() -> HealthResponse:
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(detection_router)
 app.include_router(rpi_stream_router)
+app.include_router(analysis_router)
