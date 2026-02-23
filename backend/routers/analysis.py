@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api", tags=["analysis"])
 
 # ── Gemini configuration ─────────────────────────────────────────────────────
 _GEMINI_API_KEY: str = os.getenv(
-    "GEMINI_API_KEY", "AIzaSyB0VhUEnO_HLYu6SNqbeis0dk33HK99Ro8"
+    "GEMINI_API_KEY", "AIzaSyByQSdQ-PhBkeIIAV61NHuknWnttRut-LE"
 )
 _GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
 
