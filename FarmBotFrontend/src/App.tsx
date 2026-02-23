@@ -3,10 +3,12 @@ import { Header } from "@/components/Header";
 import { ImageUpload } from "@/components/ImageUpload";
 import { DetectionPanel } from "@/components/DetectionPanel";
 import { SoilPanel } from "@/components/SoilPanel";
+import { AnalysisDashboard } from "@/components/AnalysisDashboard";
 import { Footer } from "@/components/Footer";
 import { detectPlant, checkHealth, analyzeWithGemini } from "@/lib/api";
 import type { AnalysisResponse, Detection, NpkInput } from "@/lib/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Loader2, Sparkles } from "lucide-react";
 
 function App() {
   /* ── State ─────────────────────────────────────────────────── */
@@ -136,6 +138,27 @@ function App() {
               />
             </aside>
           </div>
+
+          {/* ── Analysis dashboard (centre, below grid) ─────── */}
+          {(isAnalyzing || analysisResult) && (
+            <div className="mt-6 border-t border-border pt-6">
+              {isAnalyzing && !analysisResult && (
+                <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground">
+                  <Loader2 className="size-8 animate-spin text-primary" aria-hidden="true" />
+                  <p className="text-sm font-medium flex items-center gap-2">
+                    <Sparkles className="size-4 text-primary" />
+                    Running analysis…
+                  </p>
+                </div>
+              )}
+              {analysisResult && (
+                <AnalysisDashboard
+                  analysisResult={analysisResult}
+                  detections={detections}
+                />
+              )}
+            </div>
+          )}
         </main>
 
         <Footer />

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlaskConical, Sprout, Sparkles, Loader2, AlertTriangle, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { FlaskConical, Sprout, Sparkles, Loader2, AlertTriangle } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -110,7 +110,6 @@ export function SoilPanel({
     Object.fromEntries(SOIL_FIELDS.map((f) => [f.key, ""]))
   );
   const [inputErrors, setInputErrors] = useState<Record<string, string>>({});
-  const [showResults, setShowResults] = useState(true);
 
   /* ── Input validation ───────────────────────────────────────── */
   const validate = (): boolean => {
@@ -137,7 +136,6 @@ export function SoilPanel({
       ])
     );
     await onAnalyze(npk);
-    setShowResults(true);
   };
 
   /* ── Helpers ────────────────────────────────────────────────── */
@@ -255,89 +253,6 @@ export function SoilPanel({
           )}
         </CardContent>
       </Card>
-
-      {/* ── AI Analysis Results Card ──────────────────────────── */}
-      {analysisResult && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-sm tracking-wide uppercase text-primary">
-                <Sparkles className="size-4" aria-hidden="true" />
-                {analysisResult.is_fallback ? "Rule-Based Analysis" : "AI Analysis"}
-              </CardTitle>
-              <div className="flex items-center gap-1.5">
-                {analysisResult.sources_used.map((s) => (
-                  <Badge key={s} variant="outline" className="text-[0.6rem] border-primary/30 text-primary/70">
-                    {s === "npk" ? "Soil" : "Image"}
-                  </Badge>
-                ))}
-                <button
-                  onClick={() => setShowResults((v) => !v)}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label={showResults ? "Collapse results" : "Expand results"}
-                >
-                  {showResults ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                </button>
-              </div>
-            </div>
-          </CardHeader>
-
-          {showResults && (
-            <CardContent className="flex flex-col gap-3 text-sm">
-              {/* Fallback notice */}
-              {analysisResult.is_fallback && (
-                <div className="flex items-start gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-2.5 py-2 text-[0.7rem] text-yellow-400">
-                  <Info className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
-                  <span>AI unavailable (quota or network issue) — showing rule-based analysis from your entered values.</span>
-                </div>
-              )}
-
-              {/* NPK classification badges */}
-              {analysisResult.npk_summary && (
-                <div className="flex flex-col gap-1.5">
-                  {SOIL_FIELDS.map((field) => {
-                    const status = analysisResult.npk_summary![field.key as keyof typeof analysisResult.npk_summary];
-                    if (!status || typeof status !== "object" || !("level" in status)) return null;
-                    const s = status as { level: NutrientLevel; value: number | null; note: string };
-                    if (s.level === "Not provided") return null;
-                    return (
-                      <div key={field.key} className="flex items-center justify-between gap-2">
-                        <span className={cn("flex items-center gap-1.5 text-xs", field.color)}>
-                          {field.icon} {field.label}
-                        </span>
-                        <Badge variant="outline" className={cn("text-[0.65rem]", LEVEL_BADGE[s.level])}>
-                          {s.level}
-                        </Badge>
-                      </div>
-                    );
-                  })}
-                  <Separator className="my-1" />
-                </div>
-              )}
-
-              <AnalysisSection title="🌱 Soil Health" content={analysisResult.soil_health} />
-              <Separator />
-              <AnalysisSection title="🔬 Plant Health" content={analysisResult.plant_health} />
-              <Separator />
-              <AnalysisSection title="✅ Recommendations" content={analysisResult.recommendations} />
-            </CardContent>
-          )}
-        </Card>
-      )}
     </div>
   );
 }
-
-// ── Sub-component ─────────────────────────────────────────────────────────────
-
-function AnalysisSection({ title, content }: { title: string; content: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="text-xs font-semibold text-primary/80">{title}</p>
-      <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
-        {content}
-      </p>
-    </div>
-  );
-}
-
