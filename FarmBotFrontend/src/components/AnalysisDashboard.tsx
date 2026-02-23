@@ -4,6 +4,7 @@ import {
   RadarChart,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -63,6 +64,7 @@ interface SoilChartItem {
   label: string;
   unit: string;
   value: number;
+  valueLabel: string;
   pct: number;
   level: NutrientLevel;
   normalMin: number;
@@ -130,6 +132,7 @@ export function AnalysisDashboard({ analysisResult, detections }: AnalysisDashbo
       label: f.label,
       unit: f.unit,
       value: s.value,
+      valueLabel: s.value + (f.unit ? ` ${f.unit}` : ""),
       pct: normalise(s.value, f.displayMax),
       level: s.level,
       normalMin: f.normalMin,
@@ -190,86 +193,128 @@ export function AnalysisDashboard({ analysisResult, detections }: AnalysisDashbo
         </div>
       )}
 
-      {/* ── Charts row ────────────────────────────────────────── */}
+      {/* ── Row 1: Radar (full-width) ──────────────────────── */}
+      {hasCharts && radarData.length >= 3 && (
+        <Card>
+          <CardHeader className="pb-0">
+            <CardTitle className="text-xs uppercase tracking-wide text-primary/70">Soil Parameter Radar</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col md:flex-row items-center gap-4">
+            <div className="flex-1 min-w-0">
+              <ResponsiveContainer width="100%" height={300}>
+                <RadarChart data={radarData} margin={{ top: 20, right: 50, bottom: 20, left: 50 }}>
+                  <PolarGrid stroke="rgba(255,255,255,0.12)" />
+                  <PolarAngleAxis
+                    dataKey="subject"
+                    tick={{ fill: "#a1a1aa", fontSize: 12, fontWeight: 600 }}
+                  />
+                  <PolarRadiusAxis
+                    angle={90}
+                    domain={[0, 100]}
+                    tick={{ fill: "#71717a", fontSize: 9 }}
+                    tickCount={4}
+                  />
+                  <Radar
+                    name="Value"
+                    dataKey="value"
+                    stroke="#22c55e"
+                    fill="#22c55e"
+                    fillOpacity={0.30}
+                    strokeWidth={2}
+                    isAnimationActive={true}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+            {/* Side legend */}
+            <div className="flex flex-col gap-2 min-w-[140px] shrink-0">
+              <p className="text-[0.65rem] text-muted-foreground mb-1">% of display scale</p>
+              {soilChartData.map((d) => (
+                <div key={d.label} className="flex items-center justify-between gap-3">
+                  <span className="text-[0.7rem] text-muted-foreground">{d.fullLabel}</span>
+                  <div className="flex items-center gap-1.5">
+                    <div
+                      className="h-1.5 rounded-full"
+                      style={{ width: `${Math.max(4, d.pct * 0.6)}px`, background: LEVEL_COLOR[d.level] }}
+                    />
+                    <span className="text-[0.7rem] font-medium" style={{ color: LEVEL_COLOR[d.level] }}>
+                      {d.pct.toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── Row 2: Soil bar + Detection side by side ──────────── */}
       {(hasCharts || hasDetections) && (
         <div className={cn("grid gap-4", hasCharts && hasDetections ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1")}>
 
-          {/* Radar chart */}
-          {hasCharts && radarData.length >= 3 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs uppercase tracking-wide text-primary/70">Soil Parameter Radar</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={260}>
-                  <RadarChart data={radarData} margin={{ top: 10, right: 30, bottom: 10, left: 30 }}>
-                    <PolarGrid stroke="rgba(255,255,255,0.1)" />
-                    <PolarAngleAxis dataKey="subject" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                    <Radar
-                      name="Value"
-                      dataKey="value"
-                      stroke="hsl(var(--primary))"
-                      fill="hsl(var(--primary))"
-                      fillOpacity={0.25}
-                      dot={{ r: 3, fill: "hsl(var(--primary))" }}
-                    />
-                  </RadarChart>
-                </ResponsiveContainer>
-                <p className="text-[0.65rem] text-muted-foreground text-center -mt-2">
-                  Values normalised to their display scale (higher = closer to max)
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Soil horizontal bar chart (value vs normal zone) */}
+          {/* Soil horizontal bar chart */}
           {hasCharts && (
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs uppercase tracking-wide text-primary/70">Soil Readings vs Normal Range</CardTitle>
               </CardHeader>
               <CardContent className="pr-2">
-                <ResponsiveContainer width="100%" height={260}>
+                <ResponsiveContainer width="100%" height={soilChartData.length * 44 + 20}>
                   <ComposedChart
                     layout="vertical"
                     data={soilChartData}
-                    margin={{ top: 4, right: 60, bottom: 4, left: 36 }}
+                    margin={{ top: 4, right: 64, bottom: 4, left: 8 }}
                   >
                     <CartesianGrid horizontal={false} stroke="rgba(255,255,255,0.06)" />
-                    <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v) => `${v}%`} />
-                    <YAxis type="category" dataKey="label" width={32} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                    <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10, fill: "#71717a" }} tickFormatter={(v: number) => `${v}%`} />
+                    <YAxis
+                      type="category"
+                      dataKey="fullLabel"
+                      width={100}
+                      tick={{ fontSize: 11, fill: "#a1a1aa" }}
+                    />
                     <Tooltip content={<SoilTooltip />} />
-                    {/* Normal zone reference area rendered as two reference lines */}
                     {soilChartData.map((d) => (
                       <ReferenceLine
-                        key={`min-${d.label}`}
+                        key={`ref-${d.label}`}
                         x={d.normalMinPct}
-                        stroke="rgba(34,197,94,0.25)"
-                        strokeWidth={2}
-                        strokeDasharray="4 2"
+                        stroke="rgba(34,197,94,0.30)"
+                        strokeWidth={1.5}
+                        strokeDasharray="4 3"
                       />
                     ))}
-                    <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={20}>
+                    {soilChartData.map((d) => (
+                      <ReferenceLine
+                        key={`ref-max-${d.label}`}
+                        x={d.normalMaxPct}
+                        stroke="rgba(34,197,94,0.30)"
+                        strokeWidth={1.5}
+                        strokeDasharray="4 3"
+                      />
+                    ))}
+                    <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={22}>
                       {soilChartData.map((entry) => (
                         <Cell key={entry.label} fill={LEVEL_COLOR[entry.level]} fillOpacity={0.85} />
                       ))}
                       <LabelList
-                        dataKey="value"
+                        dataKey="valueLabel"
                         position="right"
-                        formatter={(_: unknown, entry?: { unit?: string; value?: number }) => entry ? `${entry.value} ${entry.unit ?? ""}`.trim() : ""}
-                        style={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                        style={{ fontSize: 10, fill: "#a1a1aa" }}
                       />
                     </Bar>
                   </ComposedChart>
                 </ResponsiveContainer>
-                {/* Legend */}
-                <div className="flex gap-3 justify-center flex-wrap mt-1">
+                <div className="flex gap-3 justify-center flex-wrap mt-2">
                   {(["Low", "Normal", "High"] as NutrientLevel[]).map((l) => (
                     <span key={l} className="flex items-center gap-1 text-[0.65rem] text-muted-foreground">
                       <span className="inline-block size-2 rounded-full" style={{ background: LEVEL_COLOR[l] }} />
                       {l}
                     </span>
                   ))}
+                  <span className="flex items-center gap-1 text-[0.65rem] text-muted-foreground">
+                    <span className="inline-block w-4 border-t border-dashed border-green-500/50" />
+                    Normal zone
+                  </span>
                 </div>
               </CardContent>
             </Card>
@@ -282,24 +327,32 @@ export function AnalysisDashboard({ analysisResult, detections }: AnalysisDashbo
                 <CardTitle className="text-xs uppercase tracking-wide text-primary/70">Detection Confidence</CardTitle>
               </CardHeader>
               <CardContent className="pr-2">
-                <ResponsiveContainer width="100%" height={Math.max(180, detectionData.length * 38)}>
+                <ResponsiveContainer width="100%" height={Math.max(180, detectionData.length * 44 + 20)}>
                   <BarChart
                     layout="vertical"
                     data={detectionData}
-                    margin={{ top: 4, right: 50, bottom: 4, left: 8 }}
+                    margin={{ top: 4, right: 52, bottom: 4, left: 8 }}
                   >
                     <CartesianGrid horizontal={false} stroke="rgba(255,255,255,0.06)" />
-                    <XAxis type="number" domain={[0, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-                    <YAxis type="category" dataKey="plant" width={80} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                    <XAxis type="number" domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} tick={{ fontSize: 10, fill: "#71717a" }} />
+                    <YAxis type="category" dataKey="plant" width={100} tick={{ fontSize: 11, fill: "#a1a1aa" }} />
                     <Tooltip content={<DetectionTooltip />} />
-                    <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={20}>
+                    <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={22}>
                       {detectionData.map((entry, i) => (
                         <Cell key={i} fill={entry.pct >= 80 ? "#22c55e" : entry.pct >= 50 ? "#eab308" : "#ef4444"} fillOpacity={0.85} />
                       ))}
-                      <LabelList dataKey="pct" position="right" formatter={(v: unknown) => typeof v === "number" ? `${v.toFixed(0)}%` : ""} style={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                      <LabelList dataKey="pct" position="right" formatter={(v: unknown) => typeof v === "number" ? `${v.toFixed(0)}%` : ""} style={{ fontSize: 10, fill: "#a1a1aa" }} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
+                <div className="flex gap-3 justify-center flex-wrap mt-2">
+                  {([[">= 80%", "#22c55e"], [">= 50%", "#eab308"], ["< 50%", "#ef4444"]] as [string, string][]).map(([label, color]) => (
+                    <span key={label} className="flex items-center gap-1 text-[0.65rem] text-muted-foreground">
+                      <span className="inline-block size-2 rounded-full" style={{ background: color }} />
+                      {label}
+                    </span>
+                  ))}
+                </div>
               </CardContent>
             </Card>
           )}
