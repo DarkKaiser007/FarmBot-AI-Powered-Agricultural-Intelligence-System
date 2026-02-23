@@ -33,12 +33,12 @@ logger = logging.getLogger("farmbot.analysis")
 router = APIRouter(prefix="/api", tags=["analysis"])
 
 # ── Gemini configuration ─────────────────────────────────────────────────────
-_GEMINI_API_KEY: str = os.getenv(
-    "GEMINI_API_KEY", "AIzaSyByQSdQ-PhBkeIIAV61NHuknWnttRut-LE"
-)
-_GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+_GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
+_GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 
 try:
+    if not _GEMINI_API_KEY:
+        raise ValueError("GEMINI_API_KEY not set in environment / .env")
     genai.configure(api_key=_GEMINI_API_KEY)
     _gemini = genai.GenerativeModel(_GEMINI_MODEL)
     logger.info("Gemini model '%s' configured.", _GEMINI_MODEL)

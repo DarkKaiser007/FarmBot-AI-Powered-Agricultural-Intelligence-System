@@ -7,6 +7,7 @@
 fastapi>=0.111.0
 uvicorn[standard]>=0.29.0        # ASGI server with websocket & reload support
 python-multipart>=0.0.9          # required for UploadFile / Form parsing
+python-dotenv>=1.0.0             # load .env into os.environ
 
 # ── YOLOv8 ───────────────────────────────────────────────────────────────────
 ultralytics>=8.1.0

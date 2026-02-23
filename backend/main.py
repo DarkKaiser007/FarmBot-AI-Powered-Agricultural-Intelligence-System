@@ -24,6 +24,9 @@ from __future__ import annotations
 import sys
 import pathlib
 
+from dotenv import load_dotenv
+load_dotenv()  # load .env from the project root before anything else
+
 # ── Import path fix ──────────────────────────────────────────────────────────
 # Ensure the fastapi/ directory is on sys.path so that sibling modules
 # (model, schemas, routers.*) can be imported directly.
